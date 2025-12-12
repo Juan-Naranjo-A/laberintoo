@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Completa el laberinto</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(45deg, #00ff87, #60efff, #00ff87, #0aff99);
+            background-size: 400% 400%;
+            animation: gradientShift 6s ease infinite;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 650px;
+            width: 100%;
+            border: 5px solid #00ff87;
+        }
+        
+        h1 {
+            color: #00cc6a;
+            margin-bottom: 10px;
+            font-size: 32px;
+            text-align: center;
+            text-shadow: 2px 2px #60efff;
+        }
+        
+        .subtitle {
+            color: #00aa55;
+            margin-bottom: 20px;
+            font-size: 16px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .instructions {
+            background: linear-gradient(135deg, #00ff8722, #60efff22);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 2px solid #00ff87;
+            text-align: center;
+            color: #00aa55;
+            font-weight: bold;
+        }
+        
+        #gameCanvas {
+            border: 4px solid #00ff87;
+            border-radius: 10px;
+            display: block;
+            margin: 0 auto;
+            background: #f0fff0;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 255, 135, 0.3);
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 200px;
+            margin: 20px auto;
+        }
+        
+        .control-btn {
+            background: linear-gradient(135deg, #00ff87, #00cc6a);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px rgba(0, 255, 135, 0.4);
+        }
+        
+        .control-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 15px rgba(0, 255, 135, 0.6);
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .empty {
+            background: transparent;
+            box-shadow: none;
+        }
+        
+        .final-message {
+            text-align: center;
+            animation: popIn 0.6s;
+        }
+        
+        .final-message h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #00ff87;
+            animation: rainbow 2s infinite;
+        }
+        
+        .final-message p {
+            font-size: 24px;
+            color: #00aa55;
+            font-weight: bold;
+        }
+        
+        .emoji {
+            font-size: 100px;
+            margin-bottom: 20px;
+            animation: spin 2s ease-in-out infinite;
+        }
+        
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.3); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        @keyframes spin {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-15deg); }
+            75% { transform: rotate(15deg); }
+        }
+        
+        @keyframes rainbow {
+            0% { color: #00ff87; }
+            33% { color: #60efff; }
+            66% { color: #00cc6a; }
+            100% { color: #00ff87; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="mainContainer">
+        <h1>LABERINTO</h1>
+        <p class="subtitle">Lleva el cuadrito verde hasta la meta</p>
+        
+        <div class="instructions">
+            🟢 Usa las flechas para mover el cuadrito<br>
+            🎯 Llega a la meta roja sin tocar las paredes negras
+        </div>
+        
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        
+        <div class="controls">
+            <div class="empty"></div>
+            <button class="control-btn" onclick="move('up')">⬆️</button>
+            <div class="empty"></div>
+            <button class="control-btn" onclick="move('left')">⬅️</button>
+            <button class="control-btn" onclick="move('down')">⬇️</button>
+            <button class="control-btn" onclick="move('right')">➡️</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const cellSize = 40;
+        const player = { x: 1, y: 1, size: 30 };
+        const goal = { x: 13, y: 8 };
+        
+        const maze = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,0,1,0,1,1,1,1,1,1,1,0,1],
+            [1,0,1,0,0,0,0,0,0,0,0,0,1,0,1],
+            [1,0,1,1,1,1,1,1,1,1,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,1,0,1,0,1],
+            [1,1,1,1,1,0,1,1,1,0,1,0,1,0,1],
+            [1,0,0,0,0,0,1,0,0,0,1,0,0,0,1],
+            [1,0,1,1,1,1,1,0,1,1,1,1,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+        
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            for (let y = 0; y < maze.length; y++) {
+                for (let x = 0; x < maze[y].length; x++) {
+                    if (maze[y][x] === 1) {
+                        ctx.fillStyle = '#1a1a1a';
+                        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+            
+            ctx.fillStyle = '#ff3333';
+            ctx.beginPath();
+            ctx.arc(goal.x * cellSize + cellSize/2, goal.y * cellSize + cellSize/2, 15, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#00ff87';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00ff87';
+            ctx.fillRect(
+                player.x * cellSize + (cellSize - player.size) / 2,
+                player.y * cellSize + (cellSize - player.size) / 2,
+                player.size,
+                player.size
+            );
+            ctx.shadowBlur = 0;
+        }
+        
+        function move(direction) {
+            let newX = player.x;
+            let newY = player.y;
+            
+            if (direction === 'up') newY--;
+            if (direction === 'down') newY++;
+            if (direction === 'left') newX--;
+            if (direction === 'right') newX++;
+            
+            if (maze[newY] && maze[newY][newX] === 0) {
+                player.x = newX;
+                player.y = newY;
+                
+                if (player.x === goal.x && player.y === goal.y) {
+                    setTimeout(showFinalMessage, 300);
+                }
+            } else {
+                // Chocó con una pared - reiniciar posición
+                player.x = 1;
+                player.y = 1;
+                
+                // Efecto visual de choque
+                canvas.style.animation = 'shake 0.3s';
+                setTimeout(() => {
+                    canvas.style.animation = '';
+                }, 300);
+            }
+            
+            drawMaze();
+        }
+        
+        function showFinalMessage() {
+            document.getElementById('mainContainer').innerHTML = `
+                <div class="final-message">
+                    <div class="emoji">💖</div>
+                    <h1>TE QUIERO MUCHOOOOOOOOOO</h1>
+                    <p>Gracias por hacerloo, te quiero mucho, solo quiero que lo sepas</p>
+                    <p style="margin-top: 15px; font-size: 18px;">💕💕💕</p>
+                </div>
+            `;
+        }
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp') move('up');
+            if (e.key === 'ArrowDown') move('down');
+            if (e.key === 'ArrowLeft') move('left');
+            if (e.key === 'ArrowRight') move('right');
+        });
+        
+        drawMaze();
+    </script>
+</body>
+</html>
